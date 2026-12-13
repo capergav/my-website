@@ -8,8 +8,9 @@ import {
 } from "lucide-react";
 import { AnalyticsDemo } from "@/app/components/AnalyticsDemo";
 import { useIsMobile } from "@/lib/useIsMobile";
+import { locales, t, type Locale } from "@/app/lib/translations";
 import {
-  motion, useScroll, useTransform, useSpring, useMotionValue, AnimatePresence,
+  motion, useScroll, useTransform, useSpring, useMotionValue, AnimatePresence, useInView,
 } from 'motion/react';
 
 // ── Image constants ────────────────────────────────────────────────────────────
@@ -155,34 +156,43 @@ type DemoLang = {
   categoryName: string;
   categoryNote: string;
   items: [string, string, string];
+  /** Short descriptions for the first two items (used by the hero demo). */
+  descs: [string, string];
   /** Sibling course tabs, so every tab in the mockup translates — not just the active one. */
   appetizers: string;
   desserts: string;
+  /** Top-level menu tabs in the hero demo. */
+  lunch: string;
+  dinner: string;
 };
-const DEMO_TRANSLATIONS: Record<string, DemoLang> = {
-  "English":  { categoryName: "Mains", categoryNote: "All entrées served with soup or salad and house bread.", items: ["Seared Duck Confit", "Atlantic Salmon", "Crème Brûlée"], appetizers: "Appetizers", desserts: "Desserts" },
-  "Français": { categoryName: "Plats principaux", categoryNote: "Tous les plats sont servis avec soupe ou salade et pain maison.", items: ["Confit de Canard Saisi", "Saumon de l'Atlantique", "Crème Brûlée"], appetizers: "Entrées", desserts: "Desserts" },
-  "Español":  { categoryName: "Platos principales", categoryNote: "Todos los platos se sirven con sopa o ensalada y pan de la casa.", items: ["Pato Confitado Dorado", "Salmón del Atlántico", "Crema Catalana"], appetizers: "Entrantes", desserts: "Postres" },
-  "العربية":  { categoryName: "الأطباق الرئيسية", categoryNote: "تقدم جميع الأطباق الرئيسية مع الحساء أو السلطة وخبز البيت.", items: ["بط كونفيت مقلي", "سلمون أطلنطي", "كريم بروليه"], appetizers: "المقبلات", desserts: "الحلويات" },
-  "简体中文": { categoryName: "主菜", categoryNote: "所有主菜均配汤或沙拉以及自制面包。", items: ["煎鸭腿肉", "大西洋三文鱼", "焦糖布丁"], appetizers: "前菜", desserts: "甜点" },
-  "한국어":   { categoryName: "메인 요리", categoryNote: "모든 메인 요리는 수프 또는 샐러드와 홈메이드 빵과 함께 제공됩니다.", items: ["구운 오리 콩피", "대서양 연어", "크렘 브륄레"], appetizers: "애피타이저", desserts: "디저트" },
-  "ਪੰਜਾਬੀ":  { categoryName: "ਮੁੱਖ ਪਕਵਾਨ", categoryNote: "ਸਾਰੇ ਮੁੱਖ ਪਕਵਾਨ ਸੂਪ ਜਾਂ ਸਲਾਦ ਅਤੇ ਘਰੇਲੂ ਰੋਟੀ ਨਾਲ ਪਰੋਸੇ ਜਾਂਦੇ ਹਨ।", items: ["ਸੀਅਰਡ ਡੱਕ ਕੌਂਫਿਟ", "ਅਟਲਾਂਟਿਕ ਸੈਲਮਨ", "ਕ੍ਰੇਮ ਬਰੂਲੀ"], appetizers: "ਸ਼ੁਰੂਆਤੀ", desserts: "ਮਿਠਾਈਆਂ" },
-  "廣東話":   { categoryName: "主菜", categoryNote: "所有主菜均配湯或沙律及自家製麵包。", items: ["煎鴨腿", "大西洋三文魚", "焦糖布甸"], appetizers: "前菜", desserts: "甜品" },
-  "Filipino": { categoryName: "Pangunahing Putahe", categoryNote: "Lahat ng pangunahing putahe ay may kasamang sopas o salad at tinapay.", items: ["Inihaw na Pato", "Atlantikong Salmon", "Krema Brulée"], appetizers: "Pampagana", desserts: "Panghimagas" },
-  "हिन्दी":   { categoryName: "मुख्य व्यंजन", categoryNote: "सभी मुख्य व्यंजन सूप या सलाद और घर की बनी रोटी के साथ परोसे जाते हैं।", items: ["सीयर्ड डक कॉन्फिट", "अटलांटिक सालमन", "क्रेम ब्रूले"], appetizers: "क्षुधावर्धक", desserts: "मिठाइयाँ" },
-  "Italiano": { categoryName: "Secondi", categoryNote: "Tutti i secondi sono serviti con zuppa o insalata e pane della casa.", items: ["Confit d'Anatra Scottato", "Salmone dell'Atlantico", "Crème Brûlée"], appetizers: "Antipasti", desserts: "Dolci" },
-  "Deutsch":  { categoryName: "Hauptgerichte", categoryNote: "Alle Hauptgerichte werden mit Suppe oder Salat und hausgemachtem Brot serviert.", items: ["Gebratenes Entenconfit", "Atlantischer Lachs", "Crème brûlée"], appetizers: "Vorspeisen", desserts: "Desserts" },
-  "日本語":   { categoryName: "メイン料理", categoryNote: "メイン料理はすべてスープまたはサラダと自家製パンが付きます。", items: ["鴨のコンフィ", "大西洋サーモン", "クレームブリュレ"], appetizers: "前菜", desserts: "デザート" },
+// Demo-only copy for The Copper Table. UI chrome (dietary key, "All Items",
+// "Tap to read more") comes from app/lib/translations.ts via t(), same as the
+// real customer menu.
+const DEMO_TRANSLATIONS: Record<Locale, DemoLang> = {
+  en:  { categoryName: "Mains", categoryNote: "All entrées served with soup or salad and house bread.", items: ["Seared Duck Confit", "Atlantic Salmon", "Crème Brûlée"], descs: ["24-hour confit, cherry jus, root vegetables", "Pan-seared fillet, lemon beurre blanc, capers"], appetizers: "Appetizers", desserts: "Desserts", lunch: "Lunch", dinner: "Dinner" },
+  fr:  { categoryName: "Plats principaux", categoryNote: "Tous les plats sont servis avec soupe ou salade et pain maison.", items: ["Confit de Canard Saisi", "Saumon de l'Atlantique", "Crème Brûlée"], descs: ["Confit 24 heures, jus de cerise, légumes racines", "Filet poêlé, beurre blanc au citron, câpres"], appetizers: "Entrées", desserts: "Desserts", lunch: "Déjeuner", dinner: "Dîner" },
+  es:  { categoryName: "Platos principales", categoryNote: "Todos los platos se sirven con sopa o ensalada y pan de la casa.", items: ["Pato Confitado Dorado", "Salmón del Atlántico", "Crema Catalana"], descs: ["Confitado 24 horas, jugo de cereza, tubérculos", "Filete a la plancha, beurre blanc de limón, alcaparras"], appetizers: "Entrantes", desserts: "Postres", lunch: "Almuerzo", dinner: "Cena" },
+  ar:  { categoryName: "الأطباق الرئيسية", categoryNote: "تقدم جميع الأطباق الرئيسية مع الحساء أو السلطة وخبز البيت.", items: ["بط كونفيت مقلي", "سلمون أطلنطي", "كريم بروليه"], descs: ["كونفيت لمدة 24 ساعة، صلصة الكرز، خضروات جذرية", "فيليه محمّر، صلصة الزبدة بالليمون، كبر"], appetizers: "المقبلات", desserts: "الحلويات", lunch: "الغداء", dinner: "العشاء" },
+  zh:  { categoryName: "主菜", categoryNote: "所有主菜均配汤或沙拉以及自制面包。", items: ["煎鸭腿肉", "大西洋三文鱼", "焦糖布丁"], descs: ["24小时油封，樱桃酱汁，根茎蔬菜", "香煎鱼柳，柠檬黄油白酱，酸豆"], appetizers: "前菜", desserts: "甜点", lunch: "午餐", dinner: "晚餐" },
+  ko:  { categoryName: "메인 요리", categoryNote: "모든 메인 요리는 수프 또는 샐러드와 홈메이드 빵과 함께 제공됩니다.", items: ["구운 오리 콩피", "대서양 연어", "크렘 브륄레"], descs: ["24시간 콩피, 체리 소스, 뿌리채소", "팬에 구운 필레, 레몬 뵈르 블랑, 케이퍼"], appetizers: "애피타이저", desserts: "디저트", lunch: "점심", dinner: "저녁" },
+  pa:  { categoryName: "ਮੁੱਖ ਪਕਵਾਨ", categoryNote: "ਸਾਰੇ ਮੁੱਖ ਪਕਵਾਨ ਸੂਪ ਜਾਂ ਸਲਾਦ ਅਤੇ ਘਰੇਲੂ ਰੋਟੀ ਨਾਲ ਪਰੋਸੇ ਜਾਂਦੇ ਹਨ।", items: ["ਸੀਅਰਡ ਡੱਕ ਕੌਂਫਿਟ", "ਅਟਲਾਂਟਿਕ ਸੈਲਮਨ", "ਕ੍ਰੇਮ ਬਰੂਲੀ"], descs: ["24 ਘੰਟੇ ਦਾ ਕੌਂਫਿਟ, ਚੈਰੀ ਸਾਸ, ਜੜ੍ਹ ਵਾਲੀਆਂ ਸਬਜ਼ੀਆਂ", "ਤਵੇ 'ਤੇ ਭੁੰਨਿਆ ਫਿਲੇ, ਨਿੰਬੂ ਮੱਖਣ ਸਾਸ, ਕੇਪਰ"], appetizers: "ਸ਼ੁਰੂਆਤੀ", desserts: "ਮਿਠਾਈਆਂ", lunch: "ਦੁਪਹਿਰ ਦਾ ਖਾਣਾ", dinner: "ਰਾਤ ਦਾ ਖਾਣਾ" },
+  yue: { categoryName: "主菜", categoryNote: "所有主菜均配湯或沙律及自家製麵包。", items: ["煎鴨腿", "大西洋三文魚", "焦糖布甸"], descs: ["24小時油封，車厘子汁，根莖蔬菜", "香煎魚柳，檸檬牛油白汁，水瓜柳"], appetizers: "前菜", desserts: "甜品", lunch: "午餐", dinner: "晚餐" },
+  tl:  { categoryName: "Pangunahing Putahe", categoryNote: "Lahat ng pangunahing putahe ay may kasamang sopas o salad at tinapay.", items: ["Inihaw na Pato", "Atlantikong Salmon", "Krema Brulée"], descs: ["24-oras na confit, sarsang cherry, mga gulay-ugat", "Piniritong fillet, lemon beurre blanc, capers"], appetizers: "Pampagana", desserts: "Panghimagas", lunch: "Tanghalian", dinner: "Hapunan" },
+  hi:  { categoryName: "मुख्य व्यंजन", categoryNote: "सभी मुख्य व्यंजन सूप या सलाद और घर की बनी रोटी के साथ परोसे जाते हैं।", items: ["सीयर्ड डक कॉन्फिट", "अटलांटिक सालमन", "क्रेम ब्रूले"], descs: ["24 घंटे का कॉन्फिट, चेरी सॉस, जड़ वाली सब्ज़ियाँ", "तवे पर सेंका फ़िले, नींबू बटर सॉस, केपर्स"], appetizers: "क्षुधावर्धक", desserts: "मिठाइयाँ", lunch: "दोपहर का भोजन", dinner: "रात का भोजन" },
+  it:  { categoryName: "Secondi", categoryNote: "Tutti i secondi sono serviti con zuppa o insalata e pane della casa.", items: ["Confit d'Anatra Scottato", "Salmone dell'Atlantico", "Crème Brûlée"], descs: ["Confit di 24 ore, salsa di ciliegie, ortaggi a radice", "Filetto scottato in padella, beurre blanc al limone, capperi"], appetizers: "Antipasti", desserts: "Dolci", lunch: "Pranzo", dinner: "Cena" },
+  de:  { categoryName: "Hauptgerichte", categoryNote: "Alle Hauptgerichte werden mit Suppe oder Salat und hausgemachtem Brot serviert.", items: ["Gebratenes Entenconfit", "Atlantischer Lachs", "Crème brûlée"], descs: ["24 Stunden Confit, Kirschjus, Wurzelgemüse", "Gebratenes Filet, Zitronen-Beurre-blanc, Kapern"], appetizers: "Vorspeisen", desserts: "Desserts", lunch: "Mittagessen", dinner: "Abendessen" },
+  ja:  { categoryName: "メイン料理", categoryNote: "メイン料理はすべてスープまたはサラダと自家製パンが付きます。", items: ["鴨のコンフィ", "大西洋サーモン", "クレームブリュレ"], descs: ["24時間のコンフィ、チェリーソース、根菜", "フィレのポワレ、レモンのブールブラン、ケッパー"], appetizers: "前菜", desserts: "デザート", lunch: "ランチ", dinner: "ディナー" },
 };
 const DEMO_PRICES = ["$24.00", "$22.00", "$14.00"];
 const DEMO_IMAGES = [CT_STEAK_URL, CT_SALMON_URL, CT_DESSERT_URL];
 
 function LiveTranslationDemo({ rm }: { rm: boolean }) {
-  const [activeLang, setActiveLang] = useState("English");
-  const langData = DEMO_TRANSLATIONS[activeLang] ?? DEMO_TRANSLATIONS["English"];
+  const [activeLang, setActiveLang] = useState<Locale>("en");
+  const langData = DEMO_TRANSLATIONS[activeLang] ?? DEMO_TRANSLATIONS.en;
   const { categoryName, categoryNote, items: names } = langData;
+  const activeLabel = LANGUAGES.find((l) => l.code === activeLang)?.name ?? "English";
   // Mirror the real customer menu: Arabic flips the phone mockup to RTL.
-  const isRtl = LANGUAGES.find((l) => l.name === activeLang)?.rtl ?? false;
+  const isRtl = LANGUAGES.find((l) => l.code === activeLang)?.rtl ?? false;
 
   return (
     <section id="languages" className="bg-white py-24">
@@ -214,7 +224,7 @@ function LiveTranslationDemo({ rm }: { rm: boolean }) {
                 <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
                 <p className="absolute bottom-3 w-full text-center text-white font-serif text-lg font-semibold drop-shadow">The Copper Table</p>
                 <div className="absolute top-3 right-3 bg-white/90 backdrop-blur-sm rounded-full px-3 py-1.5 flex items-center gap-1.5 shadow-sm">
-                  <span className="text-xs font-medium text-gray-900">{activeLang.length > 8 ? activeLang.slice(0,7)+'…' : activeLang}</span>
+                  <span className="text-xs font-medium text-gray-900">{activeLabel.length > 8 ? activeLabel.slice(0,7)+'…' : activeLabel}</span>
                   <svg className="w-3.5 h-3.5 text-gray-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                   </svg>
@@ -266,10 +276,10 @@ function LiveTranslationDemo({ rm }: { rm: boolean }) {
                 </AnimatePresence>
               </div>
               {/* Dietary key */}
-              <div className="flex items-center gap-2 text-[10px] text-[#6b6560] py-1 px-3">
-                <span className="font-medium tracking-wide uppercase">Dietary Key</span>
-                <span className="flex items-center gap-1"><WheatOff size={11} className="text-[#6b6560]" /> Gluten Free</span>
-                <span className="flex items-center gap-1"><Leaf size={11} className="text-[#6b6560]" /> Vegan</span>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-[#6b6560] py-1 px-3">
+                <span className="font-medium tracking-wide uppercase">{t("dietary.key", activeLang)}</span>
+                <span className="flex items-center gap-1"><WheatOff size={11} className="text-[#6b6560]" /> {t("dietary.glutenFree", activeLang)}</span>
+                <span className="flex items-center gap-1"><Leaf size={11} className="text-[#6b6560]" /> {t("dietary.vegan", activeLang)}</span>
               </div>
               <div className="space-y-2 mx-3 mb-3">
                 {names.map((name, idx) => (
@@ -318,16 +328,17 @@ function LiveTranslationDemo({ rm }: { rm: boolean }) {
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 w-full">
               {LANGUAGES.map((lang) => (
                 <button
-                  key={lang.name}
+                  key={lang.code}
                   type="button"
-                  onClick={() => setActiveLang(lang.name)}
-                  className={`flex items-center justify-center gap-2 px-3 py-2 rounded-full border transition-colors touch-manipulation w-full ${
-                    activeLang === lang.name
+                  lang={htmlLang(lang.code)}
+                  aria-pressed={activeLang === lang.code}
+                  onClick={() => setActiveLang(lang.code)}
+                  className={`flex items-center justify-center px-3 py-2 rounded-full border transition-colors touch-manipulation w-full ${
+                    activeLang === lang.code
                       ? "border-[#8b6914] bg-[#8b6914]/5 text-[#8b6914]"
                       : "border-[#e8e4dd] bg-white text-[#2c2a26] hover:border-[#8b6914] hover:text-[#8b6914]"
                   }`}
                 >
-                  <span className="text-base">{lang.flag}</span>
                   <span className="text-sm font-medium">{lang.name}</span>
                 </button>
               ))}
@@ -345,6 +356,416 @@ function LiveTranslationDemo({ rm }: { rm: boolean }) {
         </div>
       </div>
     </section>
+  );
+}
+
+// ── Hero mini-menu demo (auto-cycles languages) ────────────────────────────────
+const HERO_CYCLE_MS = 3000;
+/** After a touch/click on the demo, resume cycling this long after the last interaction. */
+const HERO_RESUME_MS = 6000;
+
+/** BCP-47 tag for the lang attribute, so browsers pick the right CJK glyphs. */
+function htmlLang(code: Locale): string {
+  if (code === "zh") return "zh-Hans";
+  if (code === "yue") return "zh-Hant-HK";
+  if (code === "tl") return "fil";
+  return code;
+}
+
+function HeroMenuDemo() {
+  const [locale, setLocale] = useState<Locale>("en");
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [touchPaused, setTouchPaused] = useState(false);
+  const [manual, setManual] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  // Assume reduced motion until the client says otherwise, so nothing cycles before hydration.
+  const [reduced, setReduced] = useState(true);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const pickerRef = useRef<HTMLDivElement>(null);
+  const resumeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inView = useInView(rootRef, { amount: 0.3 });
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReduced(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => () => { if (resumeTimer.current) clearTimeout(resumeTimer.current); }, []);
+
+  const cycling = !reduced && !manual && !hovered && !focused && !touchPaused && !pickerOpen && inView;
+
+  useEffect(() => {
+    if (!cycling) return;
+    const id = setInterval(() => {
+      if (document.hidden) return;
+      setLocale((cur) => {
+        const i = LANGUAGES.findIndex((l) => l.code === cur);
+        return LANGUAGES[(i + 1) % LANGUAGES.length].code;
+      });
+    }, HERO_CYCLE_MS);
+    return () => clearInterval(id);
+  }, [cycling]);
+
+  // Close the picker on an outside tap.
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) setPickerOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [pickerOpen]);
+
+  const onInteract = () => {
+    setTouchPaused(true);
+    if (resumeTimer.current) clearTimeout(resumeTimer.current);
+    resumeTimer.current = setTimeout(() => setTouchPaused(false), HERO_RESUME_MS);
+  };
+
+  const pick = (code: Locale) => {
+    setLocale(code);
+    setManual(true); // a deliberate choice stops auto-cycling for good
+    setPickerOpen(false);
+  };
+
+  const d = DEMO_TRANSLATIONS[locale] ?? DEMO_TRANSLATIONS.en;
+  const isRtl = LANGUAGES.find((l) => l.code === locale)?.rtl ?? false;
+  const label = LANGUAGES.find((l) => l.code === locale)?.name ?? "English";
+  const fade = { duration: reduced ? 0 : 0.45, ease: [0.4, 0, 0.2, 1] as const };
+
+  const items = [
+    { name: d.items[0], desc: d.descs[0], price: "$24.00", img: "https://images.unsplash.com/photo-1546964124-0cce460f38ef?w=200&q=80", icons: ["wf", "lf"] },
+    { name: d.items[1], desc: d.descs[1], price: "$22.00", img: "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=200&q=80", icons: ["star"] },
+  ];
+  const keyItem = { display: "flex", alignItems: "center", gap: 3, fontSize: 9, color: "#6b6560", whiteSpace: "nowrap" as const };
+
+  return (
+    <div
+      ref={rootRef}
+      onPointerEnter={(e) => { if (e.pointerType === "mouse") setHovered(true); }}
+      onPointerLeave={(e) => { if (e.pointerType === "mouse") setHovered(false); }}
+      onPointerDown={(e) => { if (e.pointerType !== "mouse") onInteract(); }}
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false); }}
+      style={{
+        width: 300,
+        borderRadius: 40,
+        overflow: "hidden",
+        background: "#faf8f5",
+        boxShadow: "0 32px 80px rgba(0,0,0,0.18), 0 0 0 1px rgba(0,0,0,0.06)",
+        margin: "0 auto",
+        // The hero column is text-center on mobile; the phone should read like a real menu.
+        textAlign: "start",
+      }}
+    >
+      {/* Hero */}
+      <div style={{ position: "relative", height: 140 }}>
+        <img
+          src="https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=600&q=80"
+          alt="Restaurant"
+          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+        />
+        <div style={{
+          position: "absolute", inset: 0,
+          background: "linear-gradient(to bottom, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.55) 100%)"
+        }} />
+
+        {/* Language button — opens a picker; picking stops the auto-cycle */}
+        <div ref={pickerRef} style={{ position: "absolute", top: 12, right: 12, zIndex: 5 }}>
+          <button
+            type="button"
+            onClick={() => setPickerOpen((o) => !o)}
+            aria-haspopup="listbox"
+            aria-expanded={pickerOpen}
+            aria-label={`Menu language: ${label}. Choose a language`}
+            style={{
+              background: "rgba(255,255,255,0.92)",
+              backdropFilter: "blur(8px)",
+              borderRadius: 20, padding: "5px 12px",
+              display: "flex", alignItems: "center", gap: 6,
+              boxShadow: "0 2px 8px rgba(0,0,0,0.12)",
+              border: "none", cursor: "pointer",
+            }}
+          >
+            <span style={{ display: "grid", color: "#2c2a26", fontSize: 12, fontWeight: 500 }}>
+              <AnimatePresence initial={false}>
+                <motion.span
+                  key={locale}
+                  lang={htmlLang(locale)}
+                  style={{ gridArea: "1 / 1", whiteSpace: "nowrap" }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={fade}
+                >
+                  {label}
+                </motion.span>
+              </AnimatePresence>
+            </span>
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#2c2a26" strokeWidth="2.5">
+              <path d="M19 9l-7 7-7-7"/>
+            </svg>
+          </button>
+          {pickerOpen && (
+            <ul
+              role="listbox"
+              aria-label="Choose a language"
+              style={{
+                position: "absolute", top: "calc(100% + 6px)", right: 0,
+                width: 140, maxHeight: 200, overflowY: "auto",
+                background: "#ffffff", borderRadius: 12,
+                border: "1px solid #e8e4dd",
+                boxShadow: "0 8px 24px rgba(0,0,0,0.16)",
+                padding: 4, margin: 0, listStyle: "none",
+              }}
+            >
+              {LANGUAGES.map((l) => (
+                <li key={l.code}>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={l.code === locale}
+                    lang={htmlLang(l.code)}
+                    dir={l.rtl ? "rtl" : "ltr"}
+                    onClick={() => pick(l.code)}
+                    style={{
+                      width: "100%", textAlign: "start",
+                      padding: "6px 10px", borderRadius: 8, border: "none", cursor: "pointer",
+                      fontSize: 12, fontWeight: l.code === locale ? 700 : 500,
+                      color: l.code === locale ? "#8b6914" : "#2c2a26",
+                      background: l.code === locale ? "rgba(139,105,20,0.08)" : "transparent",
+                    }}
+                  >
+                    {l.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {/* Logo + Restaurant name */}
+        <div style={{
+          position: "absolute", bottom: 14, left: 0, right: 0,
+          display: "flex", flexDirection: "column", alignItems: "center", gap: 6,
+        }}>
+          <svg width="52" height="52" viewBox="0 0 72 72" fill="none"
+            style={{ margin: "0 auto 6px", display: "block", filter: "drop-shadow(0 2px 8px rgba(0,0,0,0.4))" }}>
+            <circle cx="36" cy="36" r="33" fill="#ffffff" opacity="0.25" stroke="#ffffff" strokeWidth="2"/>
+            <line x1="28" y1="18" x2="28" y2="30" stroke="#ffffff" strokeWidth="3" strokeLinecap="round"/>
+            <line x1="33" y1="18" x2="33" y2="30" stroke="#ffffff" strokeWidth="3" strokeLinecap="round"/>
+            <line x1="38" y1="18" x2="38" y2="30" stroke="#ffffff" strokeWidth="3" strokeLinecap="round"/>
+            <path d="M28 30 Q28 36 33 36 Q38 36 38 30" stroke="#ffffff" strokeWidth="2.5" fill="none" strokeLinecap="round"/>
+            <line x1="33" y1="36" x2="33" y2="54" stroke="#ffffff" strokeWidth="3" strokeLinecap="round"/>
+            <line x1="44" y1="18" x2="44" y2="26" stroke="#ffffff" strokeWidth="3" strokeLinecap="round"/>
+            <path d="M44 26 Q44 32 48 33 L44 34 L44 54" stroke="#ffffff" strokeWidth="2.5" fill="none" strokeLinecap="round"/>
+          </svg>
+          <span style={{
+            color: "#ffffff", fontFamily: "Georgia, serif",
+            fontSize: 16, fontWeight: 600,
+            textShadow: "0 1px 4px rgba(0,0,0,0.4)",
+          }}>
+            The Copper Table
+          </span>
+        </div>
+      </div>
+
+      {/* Translatable body. popLayout lets the outgoing language fade out on top
+          while the incoming one fades in underneath — a true crossfade. The body
+          has a fixed height so cycling through longer scripts never makes the
+          hero jump. */}
+      <div style={{ position: "relative", height: HERO_BODY_HEIGHT, overflow: "hidden" }}>
+        <AnimatePresence initial={false} mode="popLayout">
+          <motion.div
+            key={locale}
+            dir={isRtl ? "rtl" : "ltr"}
+            lang={htmlLang(locale)}
+            style={{ width: "100%" }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={fade}
+          >
+            {/* Row 1 — menus. Mirrors the layered tab bar on the real
+                customer menu: top level is the menu, below it the course. */}
+            <div style={{
+              background: "#ffffff",
+              borderBottom: "1px solid #e8e4dd",
+              padding: "10px 12px 0",
+              display: "flex", gap: 4,
+            }}>
+              {[
+                { label: d.lunch, active: false },
+                { label: d.dinner, active: true },
+              ].map((menu, i) => (
+                <div key={i} style={{ position: "relative", padding: "0 10px 8px" }}>
+                  <span style={{
+                    fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase",
+                    color: menu.active ? "#8b6914" : "#9b958e",
+                  }}>{menu.label}</span>
+                  {menu.active && (
+                    <span style={{
+                      position: "absolute", left: 10, right: 10, bottom: 0,
+                      height: 3, borderRadius: 999, background: "#8b6914",
+                    }} />
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {/* Row 2 — courses within the active menu */}
+            <div style={{
+              background: "#f4f1ea",
+              borderBottom: "1px solid #e8e4dd",
+              padding: "10px 12px",
+              display: "flex", gap: 14,
+            }}>
+              {[
+                { label: d.appetizers, img: "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=100&q=80", active: false },
+                { label: d.categoryName, img: "https://images.unsplash.com/photo-1546964124-0cce460f38ef?w=100&q=80", active: true },
+                { label: d.desserts, img: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=100&q=80", active: false },
+              ].map((cat, i) => (
+                <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5, width: 64 }}>
+                  <div style={{
+                    width: 52, height: 52, borderRadius: 14, overflow: "hidden",
+                    outline: cat.active ? "2.5px solid #8b6914" : "2px solid #e2ddd4",
+                    outlineOffset: cat.active ? 2 : 0,
+                  }}>
+                    <img src={cat.img} alt={cat.label} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                  </div>
+                  <span style={{
+                    fontSize: 8, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase",
+                    textAlign: "center", lineHeight: 1.2,
+                    color: cat.active ? "#8b6914" : "#6b6560",
+                  }}>{cat.label}</span>
+                </div>
+              ))}
+            </div>
+
+            {/* Category note + dietary filter — mirrors the real menu, where the
+                filter dropdown sits across from the category heading. */}
+            <div style={{
+              background: "#faf8f5", padding: "8px 14px 4px",
+              display: "flex", alignItems: "flex-start", gap: 8,
+            }}>
+              <p style={{
+                fontSize: 10, color: "#6b6560", fontStyle: "italic", margin: 0, flex: 1,
+                display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden",
+              }}>
+                {d.categoryNote}
+              </p>
+              <div style={{
+                flexShrink: 0,
+                display: "flex", alignItems: "center", gap: 4,
+                background: "#ffffff",
+                border: "1px solid #e8e4dd",
+                borderRadius: 8,
+                padding: "4px 7px",
+                boxShadow: "0 1px 2px rgba(0,0,0,0.04)",
+                fontSize: 9, fontWeight: 500, color: "#2c2a26",
+                whiteSpace: "nowrap",
+              }}>
+                {t("filter.all", locale)}
+                <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M19 9l-7 7-7-7" />
+                </svg>
+              </div>
+            </div>
+
+            {/* Dietary key — translated through the same t() as the real menu */}
+            <div style={{
+              background: "#faf8f5",
+              padding: "4px 14px 10px",
+              display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 10, rowGap: 3,
+            }}>
+              <span style={{ fontSize: 9, fontWeight: 700, color: "#6b6560", letterSpacing: "0.06em", textTransform: "uppercase" }}>
+                {t("dietary.key", locale)}
+              </span>
+              <span style={keyItem}>
+                <WheatOff size={11} strokeWidth={1.8} /> {t("dietary.glutenFree", locale)}
+              </span>
+              <span style={keyItem}>
+                <Leaf size={11} strokeWidth={1.8} /> {t("dietary.vegan", locale)}
+              </span>
+              <span style={keyItem}>
+                <Star size={11} strokeWidth={1.8} /> {t("dietary.chefsFavorite", locale)}
+              </span>
+            </div>
+
+            {/* Items */}
+            {items.map((item, idx) => (
+              <div key={idx} style={{
+                display: "flex", gap: 10,
+                margin: "0 10px 8px",
+                background: "#ffffff",
+                borderRadius: 14,
+                border: "1px solid #e8e4dd",
+                overflow: "hidden",
+                boxShadow: "0 1px 4px rgba(0,0,0,0.04)",
+              }}>
+                <img
+                  src={item.img} alt={item.name}
+                  style={{ width: 70, objectFit: "cover", flexShrink: 0, alignSelf: "stretch" }}
+                />
+                <div style={{ padding: 10, paddingInlineStart: 0, flex: 1, minWidth: 0 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 4 }}>
+                    <span style={{ color: "#2c2a26", fontSize: 12, fontWeight: 700, fontFamily: "Georgia, serif", lineHeight: 1.3 }}>
+                      {item.name}
+                    </span>
+                    <span dir="ltr" style={{ color: "#8b6914", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>
+                      {item.price}
+                    </span>
+                  </div>
+                  <div style={{ display: "flex", gap: 5, margin: "4px 0 3px" }}>
+                    {item.icons.includes("wf") && <WheatOff size={12} strokeWidth={1.8} color="#6b6560" />}
+                    {item.icons.includes("lf") && <Leaf size={12} strokeWidth={1.8} color="#6b6560" />}
+                    {item.icons.includes("star") && <Star size={12} strokeWidth={1.8} color="#6b6560" />}
+                  </div>
+                  <p style={{
+                    color: "#6b6560", fontSize: 10, margin: "0 0 4px", lineHeight: 1.4,
+                    display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical", overflow: "hidden",
+                  }}>
+                    {item.desc}
+                  </p>
+                  <span style={{ color: "#8b6914", fontSize: 10, fontWeight: 500 }}>
+                    {t("ui.tapToReadMore", locale)} {isRtl ? "←" : "→"}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+
+      {/* Footer */}
+      <div style={{ textAlign: "center", padding: "8px 0 16px", color: "#6b6560", fontSize: 9, opacity: 0.6 }}>
+        ⊡ Powered by DineLinks
+      </div>
+    </div>
+  );
+}
+const HERO_BODY_HEIGHT = 452; // tallest language (Français) measures 449px
+
+// ── Language strip (sits directly under the hero) ──────────────────────────────
+function LanguageStrip() {
+  return (
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 w-full relative z-10 mt-10 lg:mt-12">
+      <p className="sr-only">Supported menu languages:</p>
+      {/* Separators only at lg+, where the strip fits on one row — on smaller
+          screens it wraps, and a dot would land at the start of a line. */}
+      <ul className="flex flex-wrap justify-center items-center gap-x-4 lg:gap-x-3 gap-y-1.5 text-sm text-[#6b6560]/80">
+        {LANGUAGES.map((l, i) => (
+          <li key={l.code} className="flex items-center gap-x-3">
+            {i > 0 && <span aria-hidden="true" className="hidden lg:inline text-[#8b6914]/40">·</span>}
+            <span lang={htmlLang(l.code)} dir={l.rtl ? "rtl" : "ltr"} className="whitespace-nowrap">{l.name}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -476,22 +897,15 @@ const STEPS = [
   },
 ];
 
-// Mirrors `locales` in app/lib/translations.ts — keep both lists in sync.
-const LANGUAGES = [
-  { flag: "🇺🇸", name: "English" },
-  { flag: "🇫🇷", name: "Français" },
-  { flag: "🇨🇳", name: "简体中文" },
-  { flag: "🇸🇦", name: "العربية", rtl: true },
-  { flag: "🇪🇸", name: "Español" },
-  { flag: "🇰🇷", name: "한국어" },
-  { flag: "🇮🇳", name: "ਪੰਜਾਬੀ" },
-  { flag: "🇭🇰", name: "廣東話" },
-  { flag: "🇵🇭", name: "Filipino" },
-  { flag: "🇮🇳", name: "हिन्दी" },
-  { flag: "🇮🇹", name: "Italiano" },
-  { flag: "🇩🇪", name: "Deutsch" },
-  { flag: "🇯🇵", name: "日本語" },
-];
+// Derived from the single source of truth in app/lib/translations.ts, so the
+// language count and names on this page can never drift. Native-script names
+// only — no flags (a language is not a country).
+const RTL_LOCALES: Locale[] = ["ar"];
+const LANGUAGES = locales.map((l) => ({
+  code: l.value,
+  name: l.label,
+  rtl: RTL_LOCALES.includes(l.value),
+}));
 
 const BEFORE_ITEMS = [
   "📄 Reprinted menus every season",
@@ -698,7 +1112,7 @@ export default function HomePage() {
 
       {/* ── HERO ──────────────────────────────────────────────────────────────── */}
       <section
-        className="relative bg-[#faf8f5] pt-10 pb-16 md:pt-16 md:pb-24 lg:min-h-screen lg:flex lg:items-center overflow-hidden"
+        className="relative bg-[#faf8f5] pt-10 pb-16 md:pt-16 md:pb-24 lg:min-h-screen lg:flex lg:flex-col lg:justify-center overflow-hidden"
       >
         {/* Floating blobs with parallax */}
         {!rm && !isMobile && (
@@ -742,11 +1156,11 @@ export default function HomePage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: rm ? 0 : 0.7, ease: [0.22, 1, 0.36, 1], delay: rm ? 0 : 0.1 }}
             >
-              The digital menu your restaurant deserves.
+              Your menu, in every guest&apos;s language.
             </motion.h1>
 
             <p className="text-lg sm:text-xl text-[#6b6560] max-w-xl mt-5 leading-relaxed">
-              Stop reprinting menus. Customers scan a QR code and see your menu instantly — translated into {LANGUAGES.length} languages, updated in real time, and beautifully designed.
+              One QR code. {LANGUAGES.length} languages. Updated in seconds.
             </p>
             <p className="text-sm text-[#6b6560]/80 mt-3 leading-relaxed max-w-lg">
               Whether you&apos;re swapping the soup of the day or rebranding for the season, your menu updates the moment you save. No more outdated PDFs taped to walls. No more printer runs. Just a clean QR code on every table.
@@ -847,234 +1261,19 @@ export default function HomePage() {
                   perspective: 1000,
                 }}
               >
-                <div style={{
-                  width: 300,
-                  borderRadius: 40,
-                  overflow: "hidden",
-                  background: "#faf8f5",
-                  boxShadow: "0 32px 80px rgba(0,0,0,0.18), 0 0 0 1px rgba(0,0,0,0.06)",
-                  margin: "0 auto",
-                }}>
-
-                  {/* Hero */}
-                  <div style={{ position: "relative", height: 140 }}>
-                    <img
-                      src="https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=600&q=80"
-                      alt="Restaurant"
-                      style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                    />
-                    <div style={{
-                      position: "absolute", inset: 0,
-                      background: "linear-gradient(to bottom, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.55) 100%)"
-                    }} />
-
-                    {/* Language button */}
-                    <div style={{
-                      position: "absolute", top: 12, right: 12,
-                      background: "rgba(255,255,255,0.92)",
-                      backdropFilter: "blur(8px)",
-                      borderRadius: 20, padding: "5px 12px",
-                      display: "flex", alignItems: "center", gap: 6,
-                      boxShadow: "0 2px 8px rgba(0,0,0,0.12)",
-                    }}>
-                      <span style={{ color: "#2c2a26", fontSize: 12, fontWeight: 500 }}>English</span>
-                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#2c2a26" strokeWidth="2.5">
-                        <path d="M19 9l-7 7-7-7"/>
-                      </svg>
-                    </div>
-
-                    {/* Logo + Restaurant name */}
-                    <div style={{
-                      position: "absolute", bottom: 14, left: 0, right: 0,
-                      display: "flex", flexDirection: "column", alignItems: "center", gap: 6,
-                    }}>
-                      <svg width="52" height="52" viewBox="0 0 72 72" fill="none"
-                        style={{ margin: "0 auto 6px", display: "block", filter: "drop-shadow(0 2px 8px rgba(0,0,0,0.4))" }}>
-                        <circle cx="36" cy="36" r="33" fill="#ffffff" opacity="0.25" stroke="#ffffff" strokeWidth="2"/>
-                        <line x1="28" y1="18" x2="28" y2="30" stroke="#ffffff" strokeWidth="3" strokeLinecap="round"/>
-                        <line x1="33" y1="18" x2="33" y2="30" stroke="#ffffff" strokeWidth="3" strokeLinecap="round"/>
-                        <line x1="38" y1="18" x2="38" y2="30" stroke="#ffffff" strokeWidth="3" strokeLinecap="round"/>
-                        <path d="M28 30 Q28 36 33 36 Q38 36 38 30" stroke="#ffffff" strokeWidth="2.5" fill="none" strokeLinecap="round"/>
-                        <line x1="33" y1="36" x2="33" y2="54" stroke="#ffffff" strokeWidth="3" strokeLinecap="round"/>
-                        <line x1="44" y1="18" x2="44" y2="26" stroke="#ffffff" strokeWidth="3" strokeLinecap="round"/>
-                        <path d="M44 26 Q44 32 48 33 L44 34 L44 54" stroke="#ffffff" strokeWidth="2.5" fill="none" strokeLinecap="round"/>
-                      </svg>
-                      <span style={{
-                        color: "#ffffff", fontFamily: "Georgia, serif",
-                        fontSize: 16, fontWeight: 600,
-                        textShadow: "0 1px 4px rgba(0,0,0,0.4)",
-                      }}>
-                        The Copper Table
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Row 1 — menus. Mirrors the layered tab bar on the real
-                      customer menu: top level is the menu, below it the course. */}
-                  <div style={{
-                    background: "#ffffff",
-                    borderBottom: "1px solid #e8e4dd",
-                    padding: "10px 12px 0",
-                    display: "flex", gap: 4,
-                  }}>
-                    {[
-                      { label: "LUNCH", active: false },
-                      { label: "DINNER", active: true },
-                    ].map(menu => (
-                      <div key={menu.label} style={{ position: "relative", padding: "0 10px 8px" }}>
-                        <span style={{
-                          fontSize: 11, fontWeight: 700, letterSpacing: "0.06em",
-                          color: menu.active ? "#8b6914" : "#9b958e",
-                        }}>{menu.label}</span>
-                        {menu.active && (
-                          <span style={{
-                            position: "absolute", left: 10, right: 10, bottom: 0,
-                            height: 3, borderRadius: 999, background: "#8b6914",
-                          }} />
-                        )}
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Row 2 — courses within the active menu */}
-                  <div style={{
-                    background: "#f4f1ea",
-                    borderBottom: "1px solid #e8e4dd",
-                    padding: "10px 12px",
-                    display: "flex", gap: 14,
-                  }}>
-                    {[
-                      { label: "APPETIZERS", img: "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=100&q=80", active: false },
-                      { label: "MAINS", img: "https://images.unsplash.com/photo-1546964124-0cce460f38ef?w=100&q=80", active: true },
-                      { label: "DESSERTS", img: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=100&q=80", active: false },
-                    ].map(cat => (
-                      <div key={cat.label} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 5 }}>
-                        <div style={{
-                          width: 52, height: 52, borderRadius: 14, overflow: "hidden",
-                          outline: cat.active ? "2.5px solid #8b6914" : "2px solid #e2ddd4",
-                          outlineOffset: cat.active ? 2 : 0,
-                        }}>
-                          <img src={cat.img} alt={cat.label} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                        </div>
-                        <span style={{
-                          fontSize: 8, fontWeight: 700, letterSpacing: "0.06em",
-                          color: cat.active ? "#8b6914" : "#6b6560",
-                        }}>{cat.label}</span>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Category note + dietary filter — mirrors the real menu, where the
-                      filter dropdown sits right-aligned across from the category heading. */}
-                  <div style={{
-                    background: "#faf8f5", padding: "8px 14px 4px",
-                    display: "flex", alignItems: "flex-start", gap: 8,
-                  }}>
-                    <p style={{ fontSize: 10, color: "#6b6560", fontStyle: "italic", margin: 0, flex: 1 }}>
-                      All dinner mains served with soup or salad.
-                    </p>
-                    <div style={{
-                      flexShrink: 0,
-                      display: "flex", alignItems: "center", gap: 4,
-                      background: "#ffffff",
-                      border: "1px solid #e8e4dd",
-                      borderRadius: 8,
-                      padding: "4px 7px",
-                      boxShadow: "0 1px 2px rgba(0,0,0,0.04)",
-                      fontSize: 9, fontWeight: 500, color: "#2c2a26",
-                      whiteSpace: "nowrap",
-                    }}>
-                      All Items
-                      <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M19 9l-7 7-7-7" />
-                      </svg>
-                    </div>
-                  </div>
-
-                  {/* Dietary key */}
-                  <div style={{
-                    background: "#faf8f5",
-                    padding: "4px 14px 10px",
-                    display: "flex", alignItems: "center", gap: 10,
-                  }}>
-                    <span style={{ fontSize: 9, fontWeight: 700, color: "#6b6560", letterSpacing: "0.06em" }}>
-                      DIETARY KEY
-                    </span>
-                    <span style={{ display: "flex", alignItems: "center", gap: 3, fontSize: 9, color: "#6b6560" }}>
-                      <WheatOff size={11} strokeWidth={1.8} /> GF
-                    </span>
-                    <span style={{ display: "flex", alignItems: "center", gap: 3, fontSize: 9, color: "#6b6560" }}>
-                      <Leaf size={11} strokeWidth={1.8} /> Vegan
-                    </span>
-                    <span style={{ display: "flex", alignItems: "center", gap: 3, fontSize: 9, color: "#6b6560" }}>
-                      <Star size={11} strokeWidth={1.8} /> Chef&apos;s
-                    </span>
-                  </div>
-
-                  {/* Items */}
-                  {[
-                    {
-                      name: "Seared Duck Confit",
-                      price: "$24.00",
-                      desc: "24-hour confit, cherry jus, root vegetables...",
-                      img: "https://images.unsplash.com/photo-1546964124-0cce460f38ef?w=200&q=80",
-                      icons: ["wf", "lf"],
-                    },
-                    {
-                      name: "Atlantic Salmon",
-                      price: "$22.00",
-                      desc: "Pan-seared fillet, lemon beurre blanc, capers...",
-                      img: "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=200&q=80",
-                      icons: ["star"],
-                    },
-                  ].map(item => (
-                    <div key={item.name} style={{
-                      display: "flex", gap: 10,
-                      margin: "0 10px 8px",
-                      background: "#ffffff",
-                      borderRadius: 14,
-                      border: "1px solid #e8e4dd",
-                      overflow: "hidden",
-                      boxShadow: "0 1px 4px rgba(0,0,0,0.04)",
-                    }}>
-                      <img
-                        src={item.img} alt={item.name}
-                        style={{ width: 70, objectFit: "cover", flexShrink: 0, alignSelf: "stretch" }}
-                      />
-                      <div style={{ padding: "10px 10px 10px 0", flex: 1, minWidth: 0 }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 4 }}>
-                          <span style={{ color: "#2c2a26", fontSize: 12, fontWeight: 700, fontFamily: "Georgia, serif", lineHeight: 1.3 }}>
-                            {item.name}
-                          </span>
-                          <span style={{ color: "#8b6914", fontSize: 12, fontWeight: 700, flexShrink: 0 }}>
-                            {item.price}
-                          </span>
-                        </div>
-                        <div style={{ display: "flex", gap: 5, margin: "4px 0 3px" }}>
-                          {item.icons.includes("wf") && <WheatOff size={12} strokeWidth={1.8} color="#6b6560" />}
-                          {item.icons.includes("lf") && <Leaf size={12} strokeWidth={1.8} color="#6b6560" />}
-                          {item.icons.includes("star") && <Star size={12} strokeWidth={1.8} color="#6b6560" />}
-                        </div>
-                        <p style={{ color: "#6b6560", fontSize: 10, margin: "0 0 4px", lineHeight: 1.4 }}>
-                          {item.desc}
-                        </p>
-                        <span style={{ color: "#8b6914", fontSize: 10, fontWeight: 500 }}>Tap to read more →</span>
-                      </div>
-                    </div>
-                  ))}
-
-                  {/* Footer */}
-                  <div style={{ textAlign: "center", padding: "8px 0 16px", color: "#6b6560", fontSize: 9, opacity: 0.6 }}>
-                    ⊡ Powered by DineLinks
-                  </div>
-
-                </div>
+                <HeroMenuDemo />
               </motion.div>
             </motion.div>
             <p className="hidden lg:block mt-4 text-center text-xs text-[#8b6914]/70">↑ Example menu built with DineLinks</p>
           </motion.div>
         </div>
+
+        {/* ── LANGUAGE STRIP ─────────────────────────────────────────────────── */}
+        <LanguageStrip />
       </section>
+
+      {/* ── LIVE TRANSLATION DEMO ─────────────────────────────────────────────── */}
+      <LiveTranslationDemo rm={rm} />
 
       {/* ── STATS BAR ─────────────────────────────────────────────────────────── */}
       <section className="bg-[#2c2a26] py-14">
@@ -1290,9 +1489,6 @@ export default function HomePage() {
           </motion.div>
         </div>
       </section>
-
-      {/* ── LIVE TRANSLATION DEMO ─────────────────────────────────────────────── */}
-      <LiveTranslationDemo rm={rm} />
 
       {/* ── ADMIN SHOWCASE ────────────────────────────────────────────────────── */}
       <section className="bg-[#faf8f5] py-24">
