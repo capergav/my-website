@@ -1272,40 +1272,6 @@ export default function HomePage() {
         <LanguageStrip />
       </section>
 
-      {/* ── LIVE TRANSLATION DEMO ─────────────────────────────────────────────── */}
-      <LiveTranslationDemo rm={rm} />
-
-      {/* ── STATS BAR ─────────────────────────────────────────────────────────── */}
-      <section className="bg-[#2c2a26] py-14">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-8">
-            {[
-              { target: 60,       suffix: "-day", label: "Free trial, no card" },
-              { target: 0,        suffix: "",     label: "menu reprints" },
-              { target: LANGUAGES.length, suffix: "", label: "Languages supported" },
-              { target: "Always", suffix: "",     label: "Up-to-date menu" },
-            ].map(({ target, suffix, label }, i) => (
-              <motion.div key={label} className="text-center"
-                {...(rm ? {} : {
-                  initial: { opacity: 0, y: 20 },
-                  whileInView: { opacity: 1, y: 0 },
-                  viewport: { once: true },
-                  transition: { duration: 0.5, delay: i * 0.1 },
-                })}
-              >
-                <p style={{ fontFamily: "Georgia, serif" }} className="text-4xl font-semibold text-[#c9a030]">
-                  <CountUp to={target} />{suffix}
-                </p>
-                <p className="text-sm text-[#faf8f5]/60 mt-1">{label}</p>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── SECTION DIVIDER: dark → white ─────────────────────────────────────── */}
-      <SectionDivider from="#2c2a26" to="#ffffff" />
-
       {/* ── BEFORE VS AFTER ───────────────────────────────────────────────────── */}
       <section className="bg-white py-24">
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
@@ -1419,6 +1385,40 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* ── LIVE TRANSLATION DEMO ─────────────────────────────────────────────── */}
+      <LiveTranslationDemo rm={rm} />
+
+      {/* ── STATS BAR ─────────────────────────────────────────────────────────── */}
+      <section className="bg-[#2c2a26] py-14">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-8">
+            {[
+              { target: 60,       suffix: "-day", label: "Free trial, no card" },
+              { target: 0,        suffix: "",     label: "menu reprints" },
+              { target: LANGUAGES.length, suffix: "", label: "Languages supported" },
+              { target: "Always", suffix: "",     label: "Up-to-date menu" },
+            ].map(({ target, suffix, label }, i) => (
+              <motion.div key={label} className="text-center"
+                {...(rm ? {} : {
+                  initial: { opacity: 0, y: 20 },
+                  whileInView: { opacity: 1, y: 0 },
+                  viewport: { once: true },
+                  transition: { duration: 0.5, delay: i * 0.1 },
+                })}
+              >
+                <p style={{ fontFamily: "Georgia, serif" }} className="text-4xl font-semibold text-[#c9a030]">
+                  <CountUp to={target} />{suffix}
+                </p>
+                <p className="text-sm text-[#faf8f5]/60 mt-1">{label}</p>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── SECTION DIVIDER: dark → white ─────────────────────────────────────── */}
+      <SectionDivider from="#2c2a26" to="#ffffff" />
 
       {/* ── ANALYTICS SECTION ─────────────────────────────────────────────────── */}
       <section className="bg-white py-24">
