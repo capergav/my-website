@@ -19,6 +19,7 @@ type IncomingFields = {
   latitude: number | null;
   longitude: number | null;
   map_notes: string | null;
+  google_place_id: string | null;
   approved_for_map: boolean;
 };
 
@@ -31,6 +32,9 @@ function clean(fields: Partial<IncomingFields>) {
   out.province = str(fields.province);
   out.country = str(fields.country);
   out.map_notes = str(fields.map_notes);
+  // Optional. Only touched when the client sends the key, so an older form
+  // that doesn't know about it can never wipe a saved ID.
+  if ("google_place_id" in fields) out.google_place_id = str(fields.google_place_id);
   out.approved_for_map = !!fields.approved_for_map;
 
   const lat = fields.latitude;

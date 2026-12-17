@@ -11,6 +11,7 @@ export type MapFields = {
   latitude: string;
   longitude: string;
   map_notes: string;
+  google_place_id: string;
   approved_for_map: boolean;
 };
 
@@ -89,6 +90,7 @@ export function MapEditForm({
             latitude: f.latitude.trim() === "" ? null : Number(f.latitude),
             longitude: f.longitude.trim() === "" ? null : Number(f.longitude),
             map_notes: f.map_notes.trim() || null,
+            google_place_id: f.google_place_id.trim() || null,
             approved_for_map: f.approved_for_map,
           },
         }),
@@ -171,6 +173,30 @@ export function MapEditForm({
           onChange={(e) => set({ map_notes: e.target.value })}
           placeholder="Optional note shown on the map pin"
         />
+      </div>
+
+      <div>
+        <label className={labelCls}>Google Place ID</label>
+        <input
+          className={inputCls}
+          value={f.google_place_id}
+          onChange={(e) => set({ google_place_id: e.target.value })}
+          placeholder="Optional, e.g. ChIJN1t_tDeuEmsRUsoyG83frY4"
+          spellCheck={false}
+          autoComplete="off"
+        />
+        <p className="mt-1 text-xs text-gray-500">
+          Makes “Open in Google Maps” land on the exact listing. Look it up with Google’s free{" "}
+          <a
+            href="https://developers.google.com/maps/documentation/places/web-service/place-id"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[#8b6914] hover:underline"
+          >
+            Place ID Finder
+          </a>
+          . Leave blank to search by name and address.
+        </p>
       </div>
 
       <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none">

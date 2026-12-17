@@ -19,7 +19,7 @@ export default async function MapAdminPage() {
   const { data: rows } = await supabaseAdmin
     .from("restaurants")
     .select(
-      "id, slug, name, map_name, address, city, province, country, latitude, longitude, map_notes, approved_for_map"
+      "id, slug, name, map_name, address, city, province, country, latitude, longitude, map_notes, google_place_id, approved_for_map"
     )
     .order("name", { ascending: true });
 
@@ -36,6 +36,7 @@ export default async function MapAdminPage() {
       latitude: r.latitude == null ? "" : String(r.latitude),
       longitude: r.longitude == null ? "" : String(r.longitude),
       map_notes: (r.map_notes as string) ?? "",
+      google_place_id: (r.google_place_id as string) ?? "",
       approved_for_map: !!r.approved_for_map,
     },
   }));

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { t, tCount } from "@/app/lib/translations";
+import { locales, t, tCount } from "@/app/lib/translations";
 import { MapView, type MapPin } from "./MapView";
 import { MapLanguagePicker } from "./MapLanguagePicker";
 import { useMapLocale } from "./useMapLocale";
@@ -32,6 +32,12 @@ export function MapClient({ pins }: { pins: MapPin[] }) {
           </Link>
         </div>
       </header>
+      {/* Every DineLinks menu is readable in every supported language, so this is
+          said once for the whole map. The count comes from `locales` (the same
+          list the menus use), so it never goes stale. */}
+      <p className="px-5 py-2 text-xs sm:text-sm text-center text-[#cfc6b6] bg-[#1b1813] border-b border-[#322d26]">
+        {t("map.allReadable", locale).replace("{count}", String(locales.length))}
+      </p>
       <div className="flex-1 relative">
         {pins.length === 0 ? (
           <div className="absolute inset-0 flex items-center justify-center text-center px-6">

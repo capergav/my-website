@@ -54,6 +54,7 @@ function toFields(r: Record<string, unknown>): MapFields {
     latitude: r.latitude == null ? "" : String(r.latitude),
     longitude: r.longitude == null ? "" : String(r.longitude),
     map_notes: s(r.map_notes),
+    google_place_id: s(r.google_place_id),
     approved_for_map: !!r.approved_for_map,
   };
 }
@@ -75,7 +76,7 @@ export default async function ApprovePage({ searchParams }: Props) {
   const { data: restaurant } = await supabaseAdmin
     .from("restaurants")
     .select(
-      "id, slug, name, map_name, address, city, province, country, latitude, longitude, map_notes, approved_for_map, map_approval_nonce"
+      "id, slug, name, map_name, address, city, province, country, latitude, longitude, map_notes, google_place_id, approved_for_map, map_approval_nonce"
     )
     .eq("id", payload.rid)
     .maybeSingle();

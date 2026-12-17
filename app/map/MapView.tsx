@@ -10,7 +10,7 @@ export type MapPin = {
   lat: number;
   lng: number;
   address: string;
-  languages: string[]; // native-script language names, no flags
+  googlePlaceId: string | null;
   notes: string | null;
 };
 
@@ -26,11 +26,17 @@ function esc(s: string): string {
     .replace(/'/g, "&#39;");
 }
 
-// Google Maps directions link: standard maps URL built from the coordinates, so
-// it works on desktop (opens maps.google.com) and deep-links into the app on
-// mobile. Coordinates are authoritative, so the pin always resolves exactly.
-function directionsUrl(p: MapPin): string {
-  return `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
+// Opens the restaurant's own Google Maps listing (reviews, photos, hours, and a
+// Directions button) via the free Maps URLs format — no API key, no billing.
+// The query is always name + full street address, never raw coordinates. When a
+// Place ID is saved, Google uses it to resolve the exact listing (it still
+// requires `query` alongside it). On mobile this opens the Google Maps app.
+function googleMapsUrl(p: MapPin): string {
+  const query = encodeURIComponent([p.name, p.address].filter(Boolean).join(", "));
+  const base = `https://www.google.com/maps/search/?api=1&query=${query}`;
+  return p.googlePlaceId
+    ? `${base}&query_place_id=${encodeURIComponent(p.googlePlaceId)}`
+    : base;
 }
 
 function popupHtml(p: MapPin, locale: Locale): string {
@@ -38,21 +44,6 @@ function popupHtml(p: MapPin, locale: Locale): string {
   const dir = rtl ? "rtl" : "ltr";
   const align = rtl ? "right" : "left";
   const langArrow = rtl ? "←" : "→";
-
-  // Every DineLinks menu is auto-translated into the full language set, so the
-  // headline communicates the real capability at a glance; the native-script
-  // names live behind a tap/click so the popup stays compact.
-  const count = p.languages.length;
-  const readable = esc(t("map.popupReadable", locale).replace("{count}", String(count)));
-
-  const langPills = p.languages
-    .map(
-      (label) =>
-        `<span style="display:inline-block;margin:4px 4px 0 0;padding:2px 9px;border-radius:999px;background:#2a2621;border:1px solid #433c31;font-size:12px;color:#ece4d4;white-space:nowrap;">${esc(
-          label
-        )}</span>`
-    )
-    .join("");
 
   const address = p.address
     ? `<div style="margin-top:4px;font-size:12px;color:#a39d94;line-height:1.4;">${esc(p.address)}</div>`
@@ -62,34 +53,19 @@ function popupHtml(p: MapPin, locale: Locale): string {
     ? `<p style="margin:8px 0 0;font-size:12px;color:#a39d94;line-height:1.4;">${esc(p.notes)}</p>`
     : "";
 
-  // Gold globe to signal "languages", light chevron that rotates when open.
-  const globe = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#d9b25f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`;
-  const chevron = `<svg class="dl-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#a39d94" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="margin-${
-    rtl ? "right" : "left"
-  }:auto;flex:none;"><path d="m6 9 6 6 6-6"/></svg>`;
-
-  const languagesBlock = `
-    <details class="dl-langs" style="margin-top:10px;">
-      <summary style="display:flex;align-items:center;gap:7px;padding:7px 10px;border-radius:10px;background:#211e1a;border:1px solid #3c362d;font-size:13px;font-weight:600;color:#f1ebe0;">
-        ${globe}<span>${readable}</span>${chevron}
-      </summary>
-      <div style="margin-top:4px;">${langPills}</div>
-    </details>`;
-
   return `
     <div dir="${dir}" style="min-width:214px;text-align:${align};font-family:${FONT};">
       <div style="font-size:15px;font-weight:700;color:#faf6ee;">${esc(p.name)}</div>
       ${address}
-      ${languagesBlock}
       ${notes}
       <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;${rtl ? "justify-content:flex-end;" : ""}">
         <a href="/menu/${encodeURIComponent(p.slug)}" target="_blank" rel="noopener"
            style="display:inline-block;font-size:13px;font-weight:700;color:#1a1611;background:#caa23f;padding:6px 12px;border-radius:8px;text-decoration:none;">
           ${esc(t("map.popupViewMenu", locale))} ${langArrow}
         </a>
-        <a href="${directionsUrl(p)}" target="_blank" rel="noopener"
+        <a href="${esc(googleMapsUrl(p))}" target="_blank" rel="noopener"
            style="display:inline-block;font-size:13px;font-weight:600;color:#e3c98c;background:#211e1a;border:1px solid #4a4336;padding:6px 12px;border-radius:8px;text-decoration:none;">
-          ${esc(t("map.popupDirections", locale))}
+          ${esc(t("map.popupOpenGoogleMaps", locale))}
         </a>
       </div>
     </div>`;
@@ -189,12 +165,6 @@ export function MapView({ pins, locale }: { pins: MapPin[]; locale: Locale }) {
         .leaflet-popup-tip { background: #1b1813; box-shadow: none; }
         .leaflet-popup-close-button { color: #a39d94 !important; }
         .leaflet-popup-close-button:hover { color: #fff !important; }
-
-        /* Expandable language disclosure inside the popup. */
-        .dl-langs summary { list-style: none; cursor: pointer; }
-        .dl-langs summary::-webkit-details-marker { display: none; }
-        .dl-langs .dl-chevron { transition: transform .18s ease; }
-        .dl-langs[open] .dl-chevron { transform: rotate(180deg); }
 
         /* Dark zoom + attribution controls. */
         .leaflet-bar a,
